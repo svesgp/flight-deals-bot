@@ -1,0 +1,8 @@
+name = "flight-deals-proxy"
+main = "proxy.js"
+compatibility_date = "2025-09-01"
+
+# Free plan: 100,000 requests/day, always-on, no credit card.
+# Deploy with:  npx wrangler deploy   (from this directory)
+# Then set the resulting https://flight-deals-proxy.<your-subdomain>.workers.dev
+# URL in the app: Settings -> "CORS proxy base URL".
