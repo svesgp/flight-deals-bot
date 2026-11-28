@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Deals Agent — best fares across airlines</title>
+<style>
+  :root{
+    --bg:#0b0b0e; --panel:#15151a; --panel2:#1c1c22; --border:#26262e; --border2:#33333d;
+    --text:#e8e8ee; --muted:#9b9ba6; --muted2:#6c6c78; --accent:#7c8cff; --accent2:#5d6fe6;
+    --green:#4ade80; --amber:#fbbf24; --red:#f87171; --radius:12px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .app{display:flex;flex-direction:column;height:100vh;max-width:920px;margin:0 auto}
+  header.bar{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:20}
+  header.bar .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#b07cff);display:grid;place-items:center;font-size:16px}
+  header.bar .title{font-weight:650;font-size:15px;letter-spacing:.2px}
+  header.bar .sub{font-size:12px;color:var(--muted);margin-top:1px}
+  header.bar .spacer{flex:1}
+  .badge{font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--border2);color:var(--muted);white-space:nowrap}
+  .badge.live{color:var(--green);border-color:#2f4a36;background:#13201a}
+  .badge.demo{color:var(--amber);border-color:#4a3a23;background:#211a10}
+  .badge.off{color:var(--red);border-color:#4a2a2a;background:#2a1616}
+  .btn{appearance:none;border:1px solid var(--border2);background:var(--panel2);color:var(--text);padding:8px 12px;border-radius:9px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:var(--accent);color:#fff}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn.primary:hover{background:var(--accent2)}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:5px 9px;font-size:12px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+
+  main.chat{flex:1;overflow-y:auto;padding:18px 18px 8px;scroll-behavior:smooth}
+  .msg{margin:0 auto 16px;max-width:760px;width:100%}
+  .msg .who{font-size:11px;color:var(--muted2);margin-bottom:5px;display:flex;align-items:center;gap:6px}
+  .msg.user .who{justify-content:flex-end}
+  .bubble{padding:11px 14px;border-radius:14px;border:1px solid var(--border);background:var(--panel);overflow-wrap:anywhere}
+  .msg.user .bubble{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;max-width:78%;margin-left:auto}
+  .msg.assistant .bubble{max-width:100%}
+  .bubble p{margin:0 0 8px}
+  .bubble p:last-child{margin-bottom:0}
+  .bubble ul,.bubble ol{margin:6px 0 6px 20px;padding:0}
+  .bubble li{margin:2px 0}
+  .bubble code{background:#000;color:#ffd479;padding:1px 5px;border-radius:5px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .bubble pre{background:#000;border:1px solid var(--border);padding:10px;border-radius:8px;overflow-x:auto;font-size:12.5px}
+  .bubble pre code{background:none;color:#e8e8ee;padding:0}
+  .bubble a{color:var(--accent)}
+  .bubble strong{color:#fff}
+  .bubble h3{margin:4px 0 6px;font-size:14.5px}
+  .bubble h4{margin:10px 0 4px;font-size:13.5px;color:var(--muted)}
+
+  .typing{display:inline-flex;gap:4px;align-items:center;padding:4px 0}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,60%,100%{opacity:.25}30%{opacity:1}}
+
+  .toolstep{margin:8px 0;padding:9px 12px;border:1px solid var(--border2);background:var(--panel2);border-radius:10px;font-size:12.5px;color:var(--muted)}
+  .toolstep .th{display:flex;align-items:center;gap:7px;color:var(--text);font-weight:600;cursor:pointer}
+  .toolstep .th .ic{font-size:13px}
+  .toolstep .td{margin-top:7px;color:var(--muted);font-family:ui-monospace,monospace;font-size:11.5px;white-space:pre-wrap;display:none;border-top:1px dashed var(--border2);padding-top:7px}
+  .toolstep.open .td{display:block}
+
+  .flights{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+  .flight{border:1px solid var(--border2);background:var(--panel2);border-radius:11px;padding:11px 13px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+  .flight .mid{display:flex;flex-direction:column;gap:3px}
+  .flight .airline{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .flight .airline .code{font-weight:700;color:var(--text)}
+  .flight .route{font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .flight .route .leg{display:inline-flex;align-items:center;gap:5px}
+  .flight .meta{font-size:11.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+  .flight .stops0{color:var(--green)} .flight .stops1{color:var(--amber)} .flight .stops2{color:var(--red)}
+  .flight .price{text-align:right}
+  .flight .price .amt{font-size:17px;font-weight:750;color:#fff}
+  .flight .price .cur{font-size:11px;color:var(--muted)}
+  .flight .price .book{display:block;margin-top:5px}
+  .flight .tag{font-size:10px;padding:1px 6px;border-radius:5px;background:#223020;color:var(--green);margin-left:6px}
+  .flight.over .price .amt{color:var(--red)}
+
+  .heatmap-wrap{overflow-x:auto;margin-top:8px;border:1px solid var(--border);border-radius:10px}
+  table.heatmap{border-collapse:collapse;font-size:11px;min-width:100%}
+  table.heatmap th,table.heatmap td{border:1px solid var(--border);padding:6px 7px;text-align:center;white-space:nowrap}
+  table.heatmap th{color:var(--muted);font-weight:600;background:var(--panel)}
+  table.heatmap td.cell{color:#fff;font-weight:650;cursor:default}
+  table.heatmap td.empty{color:var(--muted2)}
+  .legend{font-size:11px;color:var(--muted);margin-top:6px}
+
+  .alerts{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+  .alert{border:1px solid var(--border2);background:var(--panel2);border-radius:10px;padding:10px 12px;font-size:12.5px}
+  .alert .top{display:flex;justify-content:space-between;gap:8px}
+  .alert .top b{color:var(--text)}
+  .alert .delta.up{color:var(--red)} .alert .delta.down{color:var(--green)} .alert .delta.same{color:var(--muted)}
+
+  footer.compose{border-top:1px solid var(--border);padding:12px 14px 14px;background:var(--bg)}
+  .compose-inner{max-width:760px;margin:0 auto}
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:9px}
+  .chip{font-size:12px;color:var(--muted);border:1px solid var(--border2);background:var(--panel);padding:5px 10px;border-radius:999px;cursor:pointer}
+  .chip:hover{color:var(--text);border-color:var(--accent)}
+  .row{display:flex;gap:8px;align-items:flex-end}
+  textarea#input{flex:1;resize:none;background:var(--panel);border:1px solid var(--border2);color:var(--text);border-radius:11px;padding:11px 13px;font-family:inherit;font-size:14.5px;line-height:1.4;max-height:140px;min-height:46px}
+  textarea#input:focus{outline:none;border-color:var(--accent)}
+  .hint{font-size:11px;color:var(--muted2);margin-top:7px;text-align:center}
+
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);z-index:50;display:none;overflow-y:auto}
+  .modal.open{display:block}
+  .modal .card{background:var(--panel);border:1px solid var(--border);max-width:560px;margin:30px auto;border-radius:16px;overflow:hidden}
+  .modal .ch{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .modal .cb{padding:18px;max-height:72vh;overflow-y:auto}
+  .modal .cb h3{margin:18px 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .modal .cb h3:first-child{margin-top:0}
+  .field{margin-bottom:11px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .field input,.field select{width:100%;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:9px 11px;font-family:inherit;font-size:13.5px}
+  .field input:focus,.field select:focus{outline:none;border-color:var(--accent)}
+  .field .help{font-size:11px;color:var(--muted2);margin-top:4px}
+  .seg{display:flex;border:1px solid var(--border2);border-radius:9px;overflow:hidden}
+  .seg button{flex:1;background:var(--panel2);border:none;color:var(--muted);padding:9px;font-size:12.5px;cursor:pointer;font-family:inherit;border-right:1px solid var(--border2)}
+  .seg button:last-child{border-right:none}
+  .seg button.active{background:var(--accent);color:#fff}
+  .row2{display:flex;gap:10px}.row2 .field{flex:1}
+  .modal .cf{padding:14px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+  .kv{font-size:12px;color:var(--muted);margin-top:2px}
+  .err{color:var(--red);font-size:12px;margin-top:6px}
+  @media(max-width:640px){
+    .app{max-width:100%}
+    .flight{grid-template-columns:1fr}
+    .flight .price{text-align:left}
+    header.bar .sub{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="logo">✈</div>
+    <div>
+      <div class="title">Flight Deals Agent</div>
+      <div class="sub">Agentic fare hunter across airlines · round-trip · ranked by price</div>
+    </div>
+    <div class="spacer"></div>
+    <span id="modeBadge" class="badge demo">demo</span>
+    <button class="btn ghost sm" id="alertsBtn" title="Check saved deal alerts">🔔 <span id="alertCount">0</span></button>
+    <button class="btn sm" id="settingsBtn">⚙ Settings</button>
+  </header>
+
+  <main class="chat" id="chat"></main>
+
+  <footer class="compose">
+    <div class="compose-inner">
+      <div class="chips" id="chips">
+        <span class="chip" data-q="flying to tokyo one-way on dec 5th, from singapore">one-way · flexible phrasing</span>
+        <span class="chip" data-q="Find me cheap round-trip flights SIN to BKK, 5 Dec to 12 Dec, 1 adult">SIN → BKK · 5–12 Dec</span>
+        <span class="chip" data-q="I want to fly London to Tokyo round trip around 14 to 23 March, budget £900, prefer 1 stop max">LON → TYO · budget £900</span>
+        <span class="chip" data-q="Show me the cheapest days to fly New York to Paris round trip in the second week of February">NYC → PAR · flexible dates</span>
+        <span class="chip" data-q="What can you do?">What can you do?</span>
+      </div>
+      <div class="row">
+        <textarea id="input" rows="1" placeholder="Tell me where you want to go…  e.g. 'flying to tokyo one-way dec 5' or 'sin to bkk 5-12 dec under $500'"></textarea>
+        <button class="btn primary" id="sendBtn">Send</button>
+      </div>
+      <div class="hint" id="hint">Demo mode — works offline with simulated airline fares. Add API keys in Settings for live Amadeus/Duffel data.</div>
+    </div>
+  </footer>
+</div>
+
+<!-- Settings modal -->
+<div class="modal" id="settingsModal">
+  <div class="card">
+    <div class="ch"><b>Settings</b><button class="btn ghost sm" id="closeSettings">✕</button></div>
+    <div class="cb">
+      <h3>Data source</h3>
+      <div class="seg" id="modeSeg">
+        <button data-mode="demo">Demo (offline)</button>
+        <button data-mode="amadeus">Amadeus</button>
+        <button data-mode="duffel">Duffel</button>
+      </div>
+      <div class="help" id="modeHelp"></div>
+
+      <h3>LLM (the agent brain)</h3>
+      <div class="field"><label>OpenAI-compatible base URL</label>
+        <input id="llmBase" placeholder="https://api.z.ai/api/paas/v4">
+        <div class="help">z.ai default is shown. Also works with OpenAI, OpenRouter, etc.</div></div>
+      <div class="row2">
+        <div class="field"><label>Model</label><input id="llmModel" placeholder="glm-4.5"></div>
+        <div class="field"><label>API key</label><input id="llmKey" type="password" placeholder="sk-…"></div>
+      </div>
+      <div class="kv" id="llmStatus"></div>
+
+      <h3 id="apiH">Flight API credentials</h3>
+      <div id="amadeusCfg" style="display:none">
+        <div class="row2">
+          <div class="field"><label>Client ID</label><input id="amClientId" placeholder="…"></div>
+          <div class="field"><label>Client secret</label><input id="amSecret" type="password" placeholder="…"></div>
+        </div>
+        <div class="field"><label>Environment</label>
+          <select id="amEnv"><option value="test">Test (test.api.amadeus.com)</option><option value="prod">Production (api.amadeus.com)</option></select>
+          <div class="help">Get keys at developers.amadeus.com (free Self-Service tier).</div></div>
+      </div>
+      <div id="duffelCfg" style="display:none">
+        <div class="field"><label>Live API key</label><input id="dfToken" type="password" placeholder="duffel_live_…">
+          <div class="help">Get a key at duffel.com → API. Use a live key for real fares.</div></div>
+        <div class="kv">Duffel test keys (duffel_test_) return simulated offers.</div>
+      </div>
+
+      <h3>CORS proxy (required for live mode)</h3>
+      <div class="field"><label>Proxy base URL</label><input id="proxy" placeholder="http://localhost:8788">
+        <div class="help">Browsers block direct calls to Amadeus/Duffel/LLM (no CORS). Run the included <code>proxy.py</code> locally and put its URL here. Leave empty only in Demo mode.</div></div>
+      <div id="proxyStatus" class="kv"></div>
+
+      <h3>Agent preferences</h3>
+      <div class="row2">
+        <div class="field"><label>Max stops</label>
+          <select id="prefStops"><option value="0">Nonstop only</option><option value="1" selected>Up to 1 stop</option><option value="2">Up to 2 stops</option><option value="3">Any</option></select></div>
+        <div class="field"><label>Budget (optional)</label><input id="prefBudget" placeholder="e.g. 600"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Budget currency</label><select id="prefCur">
+          <option>USD</option><option>SGD</option><option>EUR</option><option>GBP</option><option>AUD</option><option>INR</option><option>JPY</option><option>CNY</option></select></div>
+        <div class="field"><label>Home airport (IATA)</label><input id="prefHome" placeholder="e.g. SIN" maxlength="3"></div>
+      </div>
+    </div>
+    <div class="cf">
+      <button class="btn ghost" id="clearChat">Clear chat</button>
+      <button class="btn primary" id="saveSettings">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   FLIGHT DEALS AGENT — single-file app
+   Demo mode works offline. Live mode uses Amadeus/Duffel via
+   a local CORS proxy (proxy.py). LLM is any OpenAI-compatible API.
+   ============================================================ */
+
+const LS_KEY = 'flightDealsBot.v1';
+const $ = (s)=>document.querySelector(s);
+const $$ = (s)=>Array.from(document.querySelectorAll(s));
+
+/* ---------- State ---------- */
+const DEFAULT_STATE = {
+  mode:'demo',
+  llm:{baseUrl:'https://api.z.ai/api/paas/v4', apiKey:'', model:'glm-4.5'},
+  amadeus:{clientId:'', clientSecret:'', env:'test'},
+  duffel:{token:''},
+  proxy:'',
+  agent:{budget:null, currency:'USD', maxStops:1, homeIata:''},
+  alerts:[],
+  conversation:[]
+};
+let state = loadState();
+
+function loadState(){
+  try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); if(s && typeof s==='object'){ return mergeDeep(structuredClone(DEFAULT_STATE), s); } }catch(e){}
+  return structuredClone(DEFAULT_STATE);
+}
+function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function mergeDeep(a,b){ for(const k in b){ if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])){ a[k]=mergeDeep(a[k]||{},b[k]); } else if(b[k]!==undefined){ a[k]=b[k]; } } return a; }
+
+/* ---------- Utils ---------- */
+const proxied = (url)=> state.proxy ? state.proxy.replace(/\/$/,'') + '/' + encodeURIComponent(url) : url;
+const sleep = (ms)=>new Promise(r=>setTimeout(r,ms));
+const fmtTime = (iso)=>{ try{ const d=new Date(iso); return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }catch{ return iso; } };
+const fmtDate = (iso)=>{ try{ const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString([], {day:'2-digit',month:'short'}); }catch{ return iso; } };
+const fmtDur = (min)=>{ min=Math.round(min); const h=Math.floor(min/60), m=min%60; return h+'h'+(m?(' '+m+'m'):''); };
+const iataValid = (s)=> /^[A-Z]{3}$/.test((s||'').toUpperCase());
+function money(n,cur){ cur=cur||'USD'; try{ return new Intl.NumberFormat([],{style:'currency',currency:cur,maximumFractionDigits:0}).format(n); }catch{ return (cur)+' '+Math.round(n); } }
+function addDays(iso, n){ const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function uniqId(){ return 'a'+Math.random().toString(36).slice(2,9); }
+function escapeHtml(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- Airline reference ---------- */
+const AIRLINES = {
+  SQ:{n:'Singapore Airlines'}, TG:{n:'Thai Airways'}, MH:{n:'Malaysia Airlines'}, CX:{n:'Cathay Pacific'},
+  EK:{n:'Emirates'}, QR:{n:'Qatar Airways'}, EY:{n:'Etihad'}, QF:{n:'Qantas'}, JL:{n:'Japan Airlines'},
+  NH:{n:'All Nippon'}, KE:{n:'Korean Air'}, OZ:{n:'Asiana'}, BA:{n:'British Airways'}, VS:{n:'Virgin Atlantic'},
+  KL:{n:'KLM'}, AF:{n:'Air France'}, LH:{n:'Lufthansa'}, LX:{n:'Swiss'}, TK:{n:'Turkish Airlines'},
+  UA:{n:'United'}, AA:{n:'American'}, DL:{n:'Delta'}, AC:{n:'Air Canada'}, NZ:{n:'Air New Zealand'},
+  CI:{n:'China Airlines'}, CA:{n:'Air China'}, MU:{n:'China Eastern'}, CZ:{n:'China Southern'},
+  PR:{n:'Philippine Airlines'}, GA:{n:'Garuda Indonesia'}, BI:{n:'Royal Brunei'}, AK:{n:'AirAsia'},
+  FD:{n:'Thai AirAsia'}, TR:{n:'Scoot'}, '3K':{n:'Jetstar Asia'}, JQ:{n:'Jetstar'}
+};
+const airlineName = (code)=> (AIRLINES[code]||{n:code}).n;
+
+/* ---------- Demo dataset ---------- */
+const DEMO_ROUTES = {
+  'SIN-BKK':{base:240, h:2.05}, 'SIN-KUL':{base:120, h:1.05}, 'SIN-HKG':{base:300, h:3.6},
+  'SIN-NRT':{base:560, h:6.7}, 'SIN-ICN':{base:520, h:6.4}, 'SIN-PVG':{base:380, h:5.1},
+  'SIN-CDG':{base:1100, h:13.4}, 'SIN-LHR':{base:1050, h:13.6}, 'SIN-SYD':{base:720, h:7.9},
+  'SIN-MEL':{base:760, h:7.4}, 'SIN-SFO':{base:1280, h:16.2}, 'SIN-LAX':{base:1320, h:17.1},
+  'LHR-NRT':{base:980, h:11.9}, 'LHR-JFK':{base:520, h:7.9}, 'LHR-CDG':{base:180, h:1.25},
+  'JFK-CDG':{base:560, h:8.1}, 'JFK-LHR':{base:510, h:6.9}, 'LAX-LHR':{base:780, h:10.4},
+  'LAX-NRT':{base:880, h:11.6}, 'LON-TYO':{base:980, h:11.9}, 'NYC-PAR':{base:560, h:8.1}
+};
+const CITY_TO_IATA = {
+  'SINGAPORE':'SIN','SINGAPORE.':'SIN','LONDON':'LHR','LON':'LHR','LHR':'LHR','LGW':'LGW',
+  'NEW YORK':'JFK','NYC':'JFK','JFK':'JFK','EWR':'EWR','PARIS':'CDG','PAR':'CDG','CDG':'CDG','ORY':'ORY',
+  'BANGKOK':'BKK','BKK':'BKK','DMK':'DMK','TOKYO':'NRT','TYO':'NRT','NRT':'NRT','HND':'HND',
+  'HONG KONG':'HKG','HKG':'HKG','KUALA LUMPUR':'KUL','KUL':'KUL','SEOUL':'ICN','ICN':'ICN',
+  'SYDNEY':'SYD','SYD':'SYD','MELBOURNE':'MEL','MEL':'MEL','SAN FRANCISCO':'SFO','SFO':'SFO',
+  'LOS ANGELES':'LAX','LAX':'LAX','SHANGHAI':'PVG','PVG':'PVG','BEIJING':'PEK','PEK':'PEK',
+  'MUMBAI':'BOM','BOM':'BOM','DELHI':'DEL','DEL':'DEL','DUBAI':'DXB','DXB':'DXB'
+};
+function toIATA(s){ if(!s) return ''; const u=s.toUpperCase().trim(); if(/^[A-Z]{3}$/.test(u)) return u; if(CITY_TO_IATA[u]) return CITY_TO_IATA[u]; const m=u.match(/\b([A-Z]{3})\b/); return m?m[1]:''; }
+function toCityIATA(s){
+  if(!s) return '';
+  const u=s.toUpperCase().replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ').trim();
+  if(CITY_TO_IATA[u]) return CITY_TO_IATA[u];
+  const words=u.split(' ');
+  for(let i=0;i<words.length;i++){
+    const pair=words[i+1]? words[i]+' '+words[i+1] : null;
+    if(pair && CITY_TO_IATA[pair]) return CITY_TO_IATA[pair];
+    if(words[i].length>=4 && CITY_TO_IATA[words[i]]) return CITY_TO_IATA[words[i]];
+  }
+  return '';
+}
+
+function seededRand(seed){ let h=2166136261; for(let i=0;i<seed.length;i++){ h^=seed.charCodeAt(i); h=Math.imul(h,16777619); } return ()=>{ h+=0x6D2B79F5; let t=h; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
+
+function demoRouteBase(origin,dest){
+  const a=origin+'-'+dest, b=dest+'-'+origin;
+  if(DEMO_ROUTES[a]) return DEMO_ROUTES[a];
+  if(DEMO_ROUTES[b]) return DEMO_ROUTES[b];
+  const r = seededRand([origin,dest].sort().join('-')); return {base: 120 + Math.floor(r()*500), h: 2 + r()*12};
+}
+
+const DEMO_CARRIERS_BY_REGION = {
+  asia:['SQ','TG','MH','CX','AK','FD','TR','3K','CI','CA','MU','CZ','PR','GA'],
+  long:['SQ','EK','QR','EY','CX','QF','JL','NH','KE','BA','KL','AF','LH','LX','TK'],
+  us:['UA','AA','DL','AC','BA','VS','KL','AF','LH','LX'],
+  eu:['BA','KL','AF','LH','LX','TK','VS','UA','AA','DL']
+};
+function pickCarriers(origin,dest,seed){
+  const carriers = demoRouteBase(origin,dest).base>700 ? 'long' : (origin.startsWith(('JFK,EWR,LAX,SFO,BOM,DEL,SYD,MEL,LHR,LGW,CDG,ORY'.split(',')))) ? 'eu':'asia';
+  const pool = DEMO_CARRIERS_BY_REGION[carriers] || DEMO_CARRIERS_BY_REGION.asia;
+  const r = seededRand(origin+dest+seed); const out=[]; const used=new Set();
+  for(let i=0;i<5 && used.size<5;i++){ const c=pool[Math.floor(r()*pool.length)]; if(!used.has(c)){ used.add(c); out.push(c); } }
+  return out;
+}
+
+function demoOffer(origin,dest,date,carrier,r){
+  const base = demoRouteBase(origin,dest);
+  const stops = r()<0.55?0:(r()<0.85?1:2);
+  const dur = Math.max(1.4, base.h*(0.92+r()*0.5)) + stops*1.6;
+  const durMin = dur*60;
+  const depH = Math.floor(r()*24), depM = [0,15,30,45][Math.floor(r()*4)];
+  const dep = new Date(date+'T00:00:00'); dep.setHours(depH,depM);
+  const arr = new Date(dep.getTime()+durMin*60000);
+  const priceFactor = (1 - (stops===0?0:stops===1?0.18:0.34)) * (0.85+r()*0.5);
+  // base is a round-trip base; price each leg as ~0.4x so round-trip totals (~0.8x base) stay realistic.
+  const price = Math.round(base.base*0.4*priceFactor/5)*5 - 5;
+  return {
+    carrier, flightNo: carrier + (100+Math.floor(r()*899)),
+    depISO: dep.toISOString(), arrISO: arr.toISOString(),
+    durMin, stops,
+    stopCities: stops===0?[]: (stops===1?['KUL'] : ['KUL','HKG']).slice(0,stops),
+    price: Math.max(39, price)
+  };
+}
+
+function demoSearchRoundTrip(origin,dest,departDate,returnDate,adults){
+  origin=toIATA(origin); dest=toIATA(dest);
+  if(!origin||!dest) return [];
+  const carriers = pickCarriers(origin,dest,departDate);
+  const offers=[];
+  carriers.forEach((c,i)=>{
+    const r1 = seededRand(origin+dest+departDate+c);
+    const ob = demoOffer(origin,dest,departDate,c,r1);
+    const r2 = seededRand(dest+origin+returnDate+c);
+    const rt = demoOffer(dest,origin,returnDate,c,r2);
+    offers.push({
+      id:'demo-'+i, provider:'demo',
+      airline:c, airlineName:airlineName(c),
+      price:(ob.price+rt.price)*Math.max(1,adults), currency:(state.agent.currency||'USD'),
+      stops:Math.max(ob.stops,rt.stops),
+      outbound:{flightNo:ob.flightNo, depart:ob.depISO, arrive:ob.arrISO, durMin:ob.durMin, stops:ob.stops, stopCities:ob.stopCities},
+      return:{flightNo:rt.flightNo, depart:rt.depISO, arrive:rt.arrISO, durMin:rt.durMin, stops:rt.stops, stopCities:rt.stopCities},
+      deepLink:'https://www.google.com/travel/flights?q=flights+'+origin+'+'+dest+'+'+departDate+'+'+returnDate
+    });
+  });
+  return offers.sort((a,b)=>a.price-b.price);
+}
+function demoSearchOneWay(origin,dest,departDate,adults){
+  origin=toIATA(origin); dest=toIATA(dest);
+  if(!origin||!dest) return [];
+  const carriers = pickCarriers(origin,dest,departDate);
+  const offers=[];
+  carriers.forEach((c,i)=>{
+    const r1 = seededRand(origin+dest+departDate+c);
+    const ob = demoOffer(origin,dest,departDate,c,r1);
+    offers.push({
+      id:'demo-'+i, provider:'demo',
+      airline:c, airlineName:airlineName(c),
+      price: ob.price*Math.max(1,adults), currency:(state.agent.currency||'USD'),
+      stops: ob.stops,
+      outbound:{flightNo:ob.flightNo, depart:ob.depISO, arrive:ob.arrISO, durMin:ob.durMin, stops:ob.stops, stopCities:ob.stopCities},
+      return:null,
+      deepLink:'https://www.google.com/travel/flights?q=flights+'+origin+'+'+dest+'+'+departDate
+    });
+  });
+  return offers.sort((a,b)=>a.price-b.price);
+}
+
+/* ---------- Amadeus client ---------- */
+let _amToken=null, _amTokenExp=0;
+async function amadeusToken(){
+  if(_amToken && Date.now()<_amTokenExp) return _amToken;
+  const a=state.amadeus; const host = a.env==='prod'?'api.amadeus.com':'test.api.amadeus.com';
+  const body=new URLSearchParams({grant_type:'client_credentials',client_id:a.clientId,client_secret:a.clientSecret});
+  const res=await fetch(proxied('https://'+host+'/v1/security/oauth2/token'),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  if(!res.ok) throw new Error('Amadeus auth '+res.status+': '+(await res.text()).slice(0,200));
+  const j=await res.json(); _amToken=j.access_token; _amTokenExp=Date.now()+(j.expires_in-30)*1000;
+  return _amToken;
+}
+async function amadeusSearch(origin,dest,departDate,returnDate,adults,maxStops){
+  origin=toIATA(origin);dest=toIATA(dest);
+  const a=state.amadeus; const host=a.env==='prod'?'api.amadeus.com':'test.api.amadeus.com';
+  const tok=await amadeusToken();
+  const p=new URLSearchParams({
+    originLocationCode:origin, destinationLocationCode:dest,
+    departureDate:departDate, adults:String(adults||1), currencyCode:state.agent.currency||'USD', max:'25'
+  });
+  if(returnDate) p.set('returnDate',returnDate);
+  if(maxStops!=null && maxStops<2) p.set('nonStop', maxStops===0?'true':'false');
+  const res=await fetch(proxied('https://'+host+'/v2/shopping/flight-offers?'+p.toString()),{headers:{Authorization:'Bearer '+tok}});
+  if(!res.ok) throw new Error('Amadeus search '+res.status+': '+(await res.text()).slice(0,200));
+  const j=await res.json();
+  const cur = state.agent.currency||'USD';
+  return (j.data||[]).map((o,i)=>{
+    const segs=o.itineraries||[]; const ob=segs[0]||{}, rt=segs[1]||{};
+    const lastSeg=(it)=> (it.segments||[]).slice(-1)[0]||{};
+    const firstSeg=(it)=> (it.segments||[])[0]||{};
+    const carrier=(firstSeg(ob).carrierCode)||'??';
+    return {
+      id:'am-'+i, provider:'amadeus',
+      airline:carrier, airlineName:airlineName(carrier),
+      price: parseFloat(o.price.total)*(adults||1), currency:o.price.currency||cur,
+      stops:(ob.segments||[]).length-1,
+      outbound:{flightNo:(firstSeg(ob).carrierCode||'')+(firstSeg(ob).number||''), depart:firstSeg(ob).departure, arrive:lastSeg(ob).arrival, durMin:durMin(ob.duration), stops:(ob.segments||[]).length-1, stopCities:(ob.segments||[]).slice(1).map(s=>s.departure.iataCode)},
+      return: rt.segments?{flightNo:(firstSeg(rt).carrierCode||'')+(firstSeg(rt).number||''), depart:firstSeg(rt).departure, arrive:lastSeg(rt).arrival, durMin:durMin(rt.duration), stops:(rt.segments||[]).length-1, stopCities:(rt.segments||[]).slice(1).map(s=>s.departure.iataCode)}:null,
+      deepLink:'https://www.google.com/travel/flights?q=flights+'+origin+'+'+dest+'+'+departDate+'+'+(returnDate||'')
+    };
+  }).sort((x,y)=>x.price-y.price);
+}
+function durMin(iso){ if(!iso) return 0; const m=iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?/); return (parseInt(m&&m[1]||'0'))*60+parseInt(m&&m[2]||'0'); }
+
+/* ---------- Duffel client ---------- */
+async function duffelSearch(origin,dest,departDate,returnDate,adults){
+  origin=toIATA(origin);dest=toIATA(dest);
+  const slices=[{origin,destination:dest,departure_date:departDate}];
+  if(returnDate) slices.push({origin:dest,destination:origin,departure_date:returnDate});
+  const body={data:{slices,passengers:Array(Math.max(1,adults)).fill({type:'adult'}),cabin_class:'economy'}};
+  const res=await fetch(proxied('https://api.duffel.com/air/offer_requests?return_offers=true'),{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+state.duffel.token,'Accept':'application/json','Content-Type':'application/json','Duffel-Version':'2'},
+    body:JSON.stringify(body)
+  });
+  if(!res.ok) throw new Error('Duffel '+res.status+': '+(await res.text()).slice(0,200));
+  const j=await res.json();
+  const offers=(j.data&&j.data.offers)||[];
+  return offers.slice(0,25).map((o,i)=>{
+    const sl=(o.slices||[]); const ob=sl[0]||{}, rt=sl[1]||{};
+    const segs=(s)=> (s.segments||[])||[];
+    const last=(s)=> segs(s).slice(-1)[0];
+    const first=(s)=> segs(s)[0];
+    const carrier=(first(ob)&&first(ob).marketing_carrier&&first(ob).marketing_carrier.iata_code)||'??';
+    const toISO=(d)=> d? (d.replace(' ','T')+(d.endsWith('Z')?'':'Z')) : null;
+    return {
+      id:'df-'+i, provider:'duffel',
+      airline:carrier, airlineName:airlineName(carrier),
+      price: parseFloat(o.total_amount||o.amount||0), currency:o.total_currency||o.currency||'USD',
+      stops: segs(ob).length-1,
+      outbound:{flightNo:carrier+((first(ob)&&first(ob).flight_number)||''), depart:toISO(first(ob)&&first(ob).departing_at), arrive:toISO(last(ob)&&last(ob).arriving_at), durMin:o.slices?Math.round((new Date(toISO(last(ob)&&last(ob).arriving_at))-new Date(toISO(first(ob)&&first(ob).departing_at)))/60000):0, stops:segs(ob).length-1, stopCities:segs(ob).slice(1).map(s=>s.origin&&s.origin.iata_code)},
+      return: rt.segments?{flightNo:carrier+((first(rt)&&first(rt).flight_number)||''), depart:toISO(first(rt)&&first(rt).departing_at), arrive:toISO(last(rt)&&last(rt).arriving_at), durMin:Math.round((new Date(toISO(last(rt)&&last(rt).arriving_at))-new Date(toISO(first(rt)&&first(rt).departing_at)))/60000), stops:segs(rt).length-1, stopCities:segs(rt).slice(1).map(s=>s.origin&&s.origin.iata_code)}:null,
+      deepLink:o.checkout_url||('https://www.google.com/travel/flights?q=flights+'+origin+'+'+dest+'+'+departDate)
+    };
+  }).sort((x,y)=>x.price-y.price);
+}
+
+/* ---------- Unified search ---------- */
+async function searchFlights({origin,destination,departDate,returnDate,adults,maxStops,maxPrice}){
+  if(!origin||!destination||!departDate) throw new Error('Need origin, destination and departDate');
+  adults=Math.max(1,parseInt(adults||1));
+  maxStops = (maxStops!=null?maxStops:state.agent.maxStops);
+  maxPrice = (maxPrice!=null?maxPrice:state.agent.budget);
+  let offers;
+  if(state.mode==='amadeus'){ if(!state.amadeus.clientId||!state.amadeus.clientSecret) throw new Error('Amadeus credentials not set — open Settings.'); offers=await amadeusSearch(origin,destination,departDate,returnDate,adults,maxStops); }
+  else if(state.mode==='duffel'){ if(!state.duffel.token) throw new Error('Duffel token not set — open Settings.'); offers=await duffelSearch(origin,destination,departDate,returnDate,adults); }
+  else { offers=returnDate? await demoSearchRoundTrip(origin,destination,departDate,returnDate,adults) : await demoSearchOneWay(origin,destination,departDate,adults); }
+  const cur = offers[0]?offers[0].currency:(state.agent.currency||'USD');
+  let stopsFiltered = offers.filter(o=>o.stops<=maxStops);
+  let overBudget = (maxPrice!=null && maxPrice>0) ? stopsFiltered.filter(o=>o.price>maxPrice).length : 0;
+  let filtered = (maxPrice!=null && maxPrice>0) ? stopsFiltered.filter(o=>o.price<=maxPrice) : stopsFiltered;
+  return {
+    provider:state.mode, currency:cur, adults,
+    query:{origin:toIATA(origin),destination:toIATA(destination),departDate,returnDate,maxStops,maxPrice},
+    totalBeforeFilter:offers.length, count:filtered.length,
+    overBudget,
+    offers: filtered.slice(0,12),
+    cheapest: filtered[0]?filtered[0].price:null,
+    allCheapest: offers[0]?offers[0].price:null
+  };
+}
+
+async function calendarHeatmap({origin,destination,departDate,returnDate,adults,windowDays}){
+  windowDays=Math.min(4,Math.max(1,parseInt(windowDays||2)));
+  adults=Math.max(1,parseInt(adults||1));
+  const center=new Date(departDate+'T00:00:00');
+  const retCenter=new Date(returnDate+'T00:00:00');
+  const matrix=[]; const offsets=[];
+  for(let d=-windowDays;d<=windowDays;d++) offsets.push(d);
+  for(const rd of offsets){
+    const row=[]; const rDate=addDays(returnDate,rd);
+    for(const dd of offsets){
+      const dDate=addDays(departDate,dd);
+      if(new Date(dDate)>new Date(rDate)){ row.push({empty:true}); continue; }
+      try{
+        const r=await searchFlights({origin,destination,departDate:dDate,returnDate:rDate,adults,maxStops:3,maxPrice:0});
+        row.push({price:r.cheapest, empty:false, dDate, rDate, count:r.count});
+      }catch(e){ row.push({empty:true, err:e.message}); }
+    }
+    matrix.push({returnOffset:rd, rDate, cells:row});
+  }
+  let min=Infinity,max=0; matrix.forEach(r=>r.cells.forEach(c=>{ if(!c.empty&&c.price!=null){ min=Math.min(min,c.price); max=Math.max(max,c.price);} }));
+  return {origin:toIATA(origin),destination:toIATA(destination),departDate,returnDate,windowDays,currency:state.agent.currency||'USD',min,max,matrix,offsets};
+}
+
+/* ---------- Tools (LLM function-calling schema) ---------- */
+const TOOL_DEFS = [
+  {type:'function', function:{ name:'search_flights', description:'Search flights across airlines and return the cheapest offers ranked by price. Supports round-trip (provide returnDate) or one-way (omit returnDate). Accepts IATA airport codes or city names (e.g. SIN, BKK, JFK, "Singapore", "Tokyo"). Apply the user\'s saved budget and max-stops if they did not override.',
+    parameters:{ type:'object', properties:{
+      origin:{type:'string',description:'Departure IATA code or city, e.g. SIN or "Singapore"'},
+      destination:{type:'string',description:'Destination IATA code or city'},
+      departDate:{type:'string',description:'YYYY-MM-DD'},
+      returnDate:{type:'string',description:'YYYY-MM-DD; omit for one-way trips'},
+      adults:{type:'integer',description:'Number of adult passengers',default:1},
+      maxStops:{type:'integer',description:'Override max stops: 0 nonstop, 1, 2'},
+      maxPrice:{type:'number',description:'Override budget ceiling in the trip currency'}
+    }, required:['origin','destination','departDate'] }}},
+  {type:'function', function:{ name:'get_calendar_heatmap', description:'Build a ±window-day price heatmap so you can recommend the cheapest departure/return day combo. Makes multiple searches; keep windowDays small (1-2) in live mode.',
+    parameters:{ type:'object', properties:{
+      origin:{type:'string'}, destination:{type:'string'},
+      departDate:{type:'string'}, returnDate:{type:'string'},
+      adults:{type:'integer',default:1}, windowDays:{type:'integer',default:2}
+    }, required:['origin','destination','departDate','returnDate'] }}},
+  {type:'function', function:{ name:'set_budget', description:'Persist the user\'s budget so every later search filters and warns against it.', parameters:{ type:'object', properties:{ amount:{type:'number'}, currency:{type:'string'} }, required:['amount'] }}},
+  {type:'function', function:{ name:'set_stops_preference', description:'Persist max stops preference (0 nonstop, 1, 2).', parameters:{ type:'object', properties:{ maxStops:{type:'integer'} }, required:['maxStops'] }}},
+  {type:'function', function:{ name:'save_deal_alert', description:'Save a trip as a deal alert so the user can re-check prices later for drops.', parameters:{ type:'object', properties:{
+      origin:{type:'string'},destination:{type:'string'},departDate:{type:'string'},returnDate:{type:'string'},adults:{type:'integer',default:1},budget:{type:'number'}
+    }, required:['origin','destination','departDate'] }}},
+  {type:'function', function:{ name:'list_deal_alerts', description:'List saved deal alerts with their last seen price.', parameters:{ type:'object', properties:{} }}},
+  {type:'function', function:{ name:'check_deal_alerts', description:'Re-search every saved alert, compare to last-seen price, and report which got cheaper.', parameters:{ type:'object', properties:{} }}}
+];
+
+const TOOL_HANDLERS = {
+  search_flights:(a)=>searchFlights(a),
+  get_calendar_heatmap:(a)=>calendarHeatmap(a),
+  set_budget:(a)=>{ const c=(a.currency||state.agent.currency||'USD').toUpperCase(); state.agent.budget=a.amount; state.agent.currency=c; saveState(); return {ok:true,budget:a.amount,currency:c}; },
+  set_stops_preference:(a)=>{ state.agent.maxStops=a.maxStops; saveState(); return {ok:true,maxStops:a.maxStops}; },
+  save_deal_alert:(a)=>{ const al={id:uniqId(),spec:{origin:toIATA(a.origin),destination:toIATA(a.destination),departDate:a.departDate,returnDate:a.returnDate,adults:a.adults||1},budget:a.budget||state.agent.budget,lastPrice:null,lastChecked:null,created:Date.now()}; state.alerts.push(al); saveState(); refreshAlertCount(); return {ok:true,id:al.id,alert:al}; },
+  list_deal_alerts:()=>({alerts:state.alerts}),
+  check_deal_alerts:async ()=>{ const out=[]; for(const al of state.alerts){ try{ const r=await searchFlights({...al.spec}); const prev=al.lastPrice; const now=r.cheapest; al.lastPrice=now; al.lastChecked=Date.now(); out.push({id:al.id,spec:al.spec,prev,now,cheaper: prev==null?false: now<prev, delta: prev==null?null:now-prev}); }catch(e){ out.push({id:al.id,spec:al.spec,error:e.message}); } } saveState(); return {checked:out}; }
+};
+
+async function executeTool(name, args){
+  const h=TOOL_HANDLERS[name]; if(!h) return {error:'unknown tool '+name};
+  try{ const r=await h(args||{}); return r; }
+  catch(e){ return {error:e.message||String(e)}; }
+}
+
+/* ---------- Conversation (in-memory only; not persisted) ---------- */
+let convo = [];
+let pendingTrip = {origin:null,destination:null,departDate:null,returnDate:null,adults:1,budget:null,maxStops:null,oneWay:null};
+
+const SYSTEM_PROMPT = `You are Flight Deals Agent, a proactive AI assistant that finds the best round-trip flight deals across airlines for the user.
+You operate in round-trip mode and rank "best" strictly by PRICE (cheapest first), while respecting the user's max-stops and budget.
+
+How you work:
+1. BEFORE searching, make sure you have: origin (IATA or city), destination, departure date, return date, and number of adults. If any are missing or ambiguous, ASK a short clarifying question. Confirm IATA codes you inferred (e.g. "Singapore → SIN").
+2. Call search_flights to get ranked offers. The tool already applies the user's saved budget and max-stops unless overridden.
+3. The UI renders flight cards automatically from the tool result — you do NOT need to paste full flight tables. Instead, give a concise, high-signal summary: the top 2-3 cheapest (airline, price, stops, rough duration), whether any are nonstop, and flag anything notable.
+4. BUDGET GUARD: if every result exceeds the user's budget, say so clearly, report the cheapest available, and proactively offer cheaper alternatives — suggest nearby dates (offer to run get_calendar_heatmap), nearby airports, or more stops.
+5. CALENDAR: if the user's dates seem flexible ("around", "cheapest days", "sometime in"), or if results are over budget, proactively call get_calendar_heatmap (windowDays 1-2 in live mode) and recommend the cheapest day combo.
+6. ALERTS: if the user wants to track a trip, call save_deal_alert. If they ask to check alerts, call check_deal_alerts.
+7. Be proactive: recommend a booking window if a deal looks time-sensitive, suggest return-day shifts that save money, and remind about baggage/visa only if directly relevant. Keep it concise — no filler, no lectures.
+
+Tone: friendly, crisp, like a sharp travel-savvy friend. Use short paragraphs and bullets. Always use IATA codes (SIN, BKK, JFK) in tool calls. Dates are YYYY-MM-DD. Today is ${new Date().toISOString().slice(0,10)}.
+If a tool returns an error, explain it simply and suggest the fix (often: add API keys + run the local CORS proxy in Settings). Never invent prices or flight numbers.`;
+
+/* ---------- Mini markdown renderer ---------- */
+function md(text){
+  if(!text) return '';
+  const blocks=[]; let t=text.replace(/```([\s\S]*?)```/g,(m,c)=>{blocks.push(c);return'\u0000CB'+(blocks.length-1)+'\u0000';});
+  const esc=(s)=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const inline=(s)=>s.replace(/`([^`]+)`/g,(m,c)=>'<code>'+c+'</code>')
+                     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+                     .replace(/(^|[^*])\*([^*]+)\*/g,'$1<em>$2</em>')
+                     .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const parts=t.split(/\n{2,}/); let html='';
+  for(const p of parts){
+    const s=p.trim(); if(!s) continue;
+    if(/^[-*]\s/m.test(s)||/^[-*]\s/.test(s)){ html+='<ul>'+s.split(/\n/).filter(l=>/^[-*]\s/.test(l.trim())).map(l=>inline(esc(l.replace(/^[-*]\s/,'').trim()))).map(i=>'<li>'+i+'</li>').join('')+'</ul>'; }
+    else if(/^\d+\.\s/m.test(s)||/^\d+\.\s/.test(s)){ html+='<ol>'+s.split(/\n/).filter(l=>/^\d+\.\s/.test(l.trim())).map(l=>inline(esc(l.replace(/^\d+\.\s/,'').trim()))).map(i=>'<li>'+i+'</li>').join('')+'</ol>'; }
+    else if(/^#{1,4}\s/.test(s)){ const lvl=Math.min(4,s.match(/^#+/)[0].length); html+='<h'+(lvl+1)+'>'+inline(esc(s.replace(/^#+\s/,'')))+'</h'+(lvl+1)+'>'; }
+    else { html+='<p>'+inline(esc(s)).replace(/\n/g,'<br>')+'</p>'; }
+  }
+  return html.replace(/\u0000CB(\d+)\u0000/g,(m,i)=>'<pre><code>'+esc(blocks[+i].replace(/^\n/,''))+'</code></pre>');
+}
+
+/* ---------- LLM call ---------- */
+async function llmChat(){
+  if(!state.llm.apiKey) throw new Error('No LLM API key set');
+  const body={model:state.llm.model||'glm-4.5', messages:[{role:'system',content:SYSTEM_PROMPT}, ...convo], tools:TOOL_DEFS, tool_choice:'auto', temperature:0.3};
+  const res=await fetch(proxied((state.llm.baseUrl||'').replace(/\/$/,'')+'/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.llm.apiKey},body:JSON.stringify(body)});
+  if(!res.ok){ const txt=await res.text(); throw new Error('LLM HTTP '+res.status+': '+txt.slice(0,180)); }
+  const j=await res.json(); return j.choices[0].message;
+}
+
+/* ---------- Chat rendering helpers ---------- */
+const chatEl=()=>$('#chat');
+function scroll(){ const c=chatEl(); c.scrollTop=c.scrollHeight; }
+function addUserBubble(text){ const el=document.createElement('div'); el.className='msg user'; el.innerHTML='<div class="who">You</div><div class="bubble">'+escapeHtml(text)+'</div>'; chatEl().appendChild(el); scroll(); }
+function addAssistant(html){ const el=document.createElement('div'); el.className='msg assistant'; el.innerHTML='<div class="who">Flight Deals Agent</div><div class="bubble">'+html+'</div>'; chatEl().appendChild(el); scroll(); }
+function addRich(html){ const el=document.createElement('div'); el.className='msg assistant'; el.innerHTML='<div class="bubble">'+html+'</div>'; chatEl().appendChild(el); scroll(); }
+let curTyping=null;
+function addTyping(){ if(curTyping) return curTyping; const el=document.createElement('div'); el.className='msg assistant'; el.innerHTML='<div class="who">Flight Deals Agent</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>'; chatEl().appendChild(el); scroll(); curTyping=el; return el; }
+function removeTyping(){ if(curTyping){ curTyping.remove(); curTyping=null; } }
+
+const TOOL_ICONS={search_flights:'🔍',get_calendar_heatmap:'🗓️',set_budget:'💰',set_stops_preference:'✈️',save_deal_alert:'🔔',list_deal_alerts:'📋',check_deal_alerts:'🔄'};
+function addToolStep(name,args){
+  const el=document.createElement('div'); el.className='msg assistant';
+  const step=document.createElement('div'); step.className='toolstep';
+  step.innerHTML='<div class="th"><span class="ic">'+(TOOL_ICONS[name]||'🛠')+'</span><span>'+name+'</span><span class="summary" style="color:var(--muted)">running…</span></div><div class="td"></div>';
+  step.querySelector('.th').addEventListener('click',()=>step.classList.toggle('open'));
+  el.appendChild(step); chatEl().appendChild(el); scroll();
+  return step;
+}
+function updateToolStep(step,summary,raw){ const s=step.querySelector('.summary'); if(s) s.textContent='— '+summary; const td=step.querySelector('.td'); if(td) td.textContent=JSON.stringify(raw,null,2); }
+
+function toolSummary(name,r){
+  if(r&&r.error) return 'error: '+r.error;
+  switch(name){
+    case 'search_flights': return r.count>0 ? (r.count+' offers · cheapest '+money(r.cheapest,r.currency)+(r.overBudget?(' · '+r.overBudget+' over budget'):'')) : ('0 offers'+(r.overBudget?(' ('+r.overBudget+' over budget)'):''));
+    case 'get_calendar_heatmap': return 'min '+money(r.min,r.currency)+' – max '+money(r.max,r.currency);
+    case 'set_budget': return 'budget '+money(r.budget,r.currency);
+    case 'set_stops_preference': return 'max stops = '+r.maxStops;
+    case 'save_deal_alert': return 'saved alert '+r.id;
+    case 'list_deal_alerts': return (r.alerts||[]).length+' alert(s)';
+    case 'check_deal_alerts': return (r.checked||[]).length+' checked';
+    default: return 'done';
+  }
+}
+
+function renderToolRich(name,r){
+  if(r&&r.error) return;
+  if(name==='search_flights') addRich(flightsHTML(r));
+  else if(name==='get_calendar_heatmap') addRich(heatmapHTML(r));
+  else if(name==='list_deal_alerts'||name==='check_deal_alerts') addRich(alertsHTML(r,name));
+}
+
+/* ---------- Rich blocks ---------- */
+function flightCardHTML(o){
+  const ob=o.outbound||{}, rt=o.return||{};
+  const cls=(n)=>n===0?'stops0':(n===1?'stops1':'stops2');
+  const stopTxt=(n)=>n===0?'nonstop':(n+' stop'+(n>1?'s':''));
+  const over=(state.agent.budget!=null&&state.agent.budget>0&&o.price>state.agent.budget&&o.currency===(state.agent.currency||'USD'));
+  return '<div class="flight'+(over?' over':'')+'">'+
+    '<div class="mid">'+
+      '<div class="airline"><span class="code">'+o.airline+'</span> '+escapeHtml(o.airlineName)+(ob.flightNo?' · '+escapeHtml(ob.flightNo):'')+(o.provider==='demo'?' <span class="tag">demo</span>':'')+'</div>'+
+      '<div class="route">'+
+        '<span class="leg">Out '+fmtTime(ob.depart)+' → '+fmtTime(ob.arrive)+' <span class="'+cls(ob.stops)+'">'+stopTxt(ob.stops)+'</span> · '+fmtDur(ob.durMin)+'</span>'+
+        (rt.depart?'<span class="leg">Ret '+fmtTime(rt.depart)+' → '+fmtTime(rt.arrive)+' <span class="'+cls(rt.stops)+'">'+stopTxt(rt.stops)+'</span> · '+fmtDur(rt.durMin)+'</span>':'')+
+      '</div>'+
+    '</div>'+
+    '<div class="price"><div class="amt">'+money(o.price,o.currency)+'</div><div class="cur">'+o.currency+' · '+o.provider+'</div><a class="btn sm primary book" href="'+(o.deepLink||'#')+'" target="_blank" rel="noopener">View</a></div>'+
+  '</div>';
+}
+function flightsHTML(r){
+  if(!r||r.error) return '<p>Error: '+escapeHtml(r&&r.error||'unknown')+'</p>';
+  const tripLbl=r.query.returnDate?'round-trip':'one-way';
+  const dateRange=r.query.returnDate?(fmtDate(r.query.departDate)+'–'+fmtDate(r.query.returnDate)):fmtDate(r.query.departDate);
+  if(r.count===0){
+    let s='<p>No '+tripLbl+' fares matched your filters for <b>'+escapeHtml(r.query.origin)+' → '+escapeHtml(r.query.destination)+'</b> ('+dateRange+', '+r.adults+' adult'+(r.adults>1?'s':'')+').</p>';
+    if(r.overBudget) s+='<p>'+r.overBudget+' option(s) were filtered out for being over your '+money(r.query.maxPrice,r.currency)+' budget. Try raising the budget or allowing more stops.</p>';
+    if(r.totalBeforeFilter===0) s='<p>No fares returned at all for this route/date from <b>'+r.provider+'</b>. The route may be unserved on those dates, or (in live mode) credentials/CORS proxy may need a check.</p>';
+    return s;
+  }
+  return '<h4>Top '+r.count+' cheapest '+tripLbl+' · '+escapeHtml(r.query.origin)+' → '+escapeHtml(r.query.destination)+' · '+dateRange+'</h4>'+
+         '<div class="flights">'+r.offers.map(flightCardHTML).join('')+'</div>';
+}
+function heatmapHTML(h){
+  if(!h||h.matrix.length===0) return '<p>No heatmap data.</p>';
+  const head='<tr><th>Return \u2193 / Depart \u2192</th>'+h.offsets.map(d=>'<th>'+(d<0?'':'+')+d+'<br>'+fmtDate(addDays(h.departDate,d))+'</th>').join('')+'</tr>';
+  const rows=h.matrix.map(r=>'<tr><th>'+(r.returnOffset<0?'':'+')+r.returnOffset+'<br>'+fmtDate(r.rDate)+'</th>'+r.cells.map(c=>{
+    if(c.empty || c.price==null) return '<td class="empty">—</td>';
+    const t=h.max>h.min?(c.price-h.min)/(h.max-h.min):0;
+    const hue=Math.round(120*(1-t));
+    return '<td class="cell" style="background:hsl('+hue+',55%,28%)" title="'+fmtDate(c.dDate)+' → '+fmtDate(c.rDate)+' · '+c.count+' offers">'+money(c.price,h.currency)+'</td>';
+  }).join('')+'</tr>').join('');
+  return '<h4>Cheapest-day heatmap · '+escapeHtml(h.origin)+' → '+escapeHtml(h.destination)+' (±'+h.windowDays+' days)</h4>'+
+         '<div class="heatmap-wrap"><table class="heatmap">'+head+rows+'</table></div>'+
+         '<div class="legend">Greener = cheaper. Each cell = lowest fare for that departure/return combo.</div>';
+}
+function alertsHTML(r,name){
+  const items = name==='list_deal_alerts' ? (r.alerts||[]) : (r.checked||[]);
+  if(!items.length) return '<p>No saved deal alerts yet.</p>';
+  const cur=state.agent.currency||'USD';
+  return '<div class="alerts">'+items.map(a=>{
+    const spec=a.spec||a;
+    let delta='';
+    if(name==='check_deal_alerts'){
+      if(a.error) delta='<span class="delta up">error</span>';
+      else if(a.prev==null) delta='<span class="delta same">first check</span>';
+      else if(a.now<a.prev) delta='<span class="delta down">▼ '+money(a.prev-a.now,cur)+' cheaper</span>';
+      else if(a.now>a.prev) delta='<span class="delta up">▲ '+money(a.now-a.prev,cur)+' pricier</span>';
+      else delta='<span class="delta same">no change</span>';
+    }
+    const nowLine = (name==='check_deal_alerts'&&a.now!=null)?' · now '+money(a.now,cur):'';
+    const dateLine = spec.returnDate ? (fmtDate(spec.departDate)+' → '+fmtDate(spec.returnDate)) : (fmtDate(spec.departDate)+' (one-way)');
+    return '<div class="alert"><div class="top"><b>'+escapeHtml(spec.origin)+' → '+escapeHtml(spec.destination)+'</b>'+delta+'</div><div class="kv">'+dateLine+(spec.adults?(' · '+spec.adults+' adult'):'')+nowLine+'</div></div>';
+  }).join('')+'</div>';
+}
+
+/* ---------- Agent loop (LLM path) ---------- */
+async function runAgentTurn(userText){
+  addUserBubble(userText); convo.push({role:'user',content:userText});
+  if(!state.llm.apiKey){ await fallbackAgent(userText); return; }
+  addTyping();
+  try{
+    for(let i=0;i<8;i++){
+      const msg=await llmChat();
+      removeTyping();
+      if(msg.content){ addAssistant(md(msg.content)); convo.push({role:'assistant',content:msg.content,tool_calls:msg.tool_calls||undefined}); }
+      else if(msg.tool_calls){ convo.push({role:'assistant',content:'',tool_calls:msg.tool_calls}); }
+      if(!msg.tool_calls||!msg.tool_calls.length) break;
+      for(const tc of msg.tool_calls){
+        let args={}; try{args=JSON.parse(tc.function.arguments||'{}');}catch(e){args={};}
+        const step=addToolStep(tc.function.name,args);
+        const result=await executeTool(tc.function.name,args);
+        renderToolRich(tc.function.name,result);
+        updateToolStep(step,toolSummary(tc.function.name,result),result);
+        convo.push({role:'tool',tool_call_id:tc.id,name:tc.function.name,content:JSON.stringify(result)});
+      }
+      addTyping();
+    }
+  }catch(e){
+    removeTyping();
+    addAssistant(md('⚠️ **'+escapeHtml(e.message||'Error')+'**\n\nIn live mode this is usually CORS: start the local proxy (`python proxy.py`) and set its URL in **Settings → CORS proxy**. In demo mode it should not happen — please check your LLM key/URL.'));
+  }
+  removeTyping();
+}
+
+/* ---------- Offline fallback agent (no LLM key) ---------- */
+const MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+const WEEKDAYS={sun:0,sunday:0,mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,weds:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6};
+function toISODate(day,mon,year){
+  day=parseInt(day); mon=parseInt(mon);
+  if(!day||!mon||day<1||day>31||mon<1||mon>12) return null;
+  year=year||new Date().getFullYear();
+  let d=new Date(Date.UTC(year,mon-1,day));
+  const today=new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()));
+  if(d<today) d=new Date(Date.UTC(year+1,mon-1,day));
+  return d.toISOString().slice(0,10);
+}
+function isoFromDMY(day,mon,year){
+  day=parseInt(day); mon=parseInt(mon);
+  if(!day||!mon||day<1||day>31||mon<1||mon>12) return null;
+  year=year||new Date().getFullYear();
+  let d=new Date(Date.UTC(year,mon-1,day));
+  const today=new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()));
+  if(d<today) d=new Date(Date.UTC(year+1,mon-1,day));
+  return d.toISOString().slice(0,10);
+}
+function vd(day,mon){ return day>=1&&day<=31&&mon>=1&&mon<=12; }
+// Resolve relative/vague phrases ("next weekend", "Christmas", "in 2 weeks",
+// "mid-December") to one ISO date, or null.
+function parseRelativeDate(t){
+  const now=new Date();
+  const today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+  const at=(d)=>d.toISOString().slice(0,10);
+  const D=86400000;
+  let m;
+  if(/\btoday\b|today'?s\b/.test(t)) return at(today);
+  if(/\btomorrow\b|\btmr\b|\btmrw\b/.test(t)) return at(new Date(today.getTime()+D));
+  if(/\bday\s+after\s+tomorrow\b|\bin\s+2\s+days?\b|\btwo\s+days?\s+from\s+now\b/.test(t)) return at(new Date(today.getTime()+2*D));
+  if((m=t.match(/\bin\s+(\d+)\s+days?\b/))) return at(new Date(today.getTime()+parseInt(m[1])*D));
+  if((m=t.match(/\bin\s+(\d+)\s+weeks?\b/))) return at(new Date(today.getTime()+parseInt(m[1])*7*D));
+  if((m=t.match(/\bin\s+a\s+month\b|\bin\s+1\s+month\b/))){ const d=new Date(today); d.setUTCMonth(d.getUTCMonth()+1); return at(d); }
+  if(/\bnext\s+month\b/.test(t)) return at(new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,1)));
+  if(/\bnext\s+week\b/.test(t)) return at(new Date(today.getTime()+7*D));
+  if(/\bthis\s+weekend\b/.test(t)){ const dow=today.getUTCDay(); const toSat=(6-dow+7)%7; return at(new Date(today.getTime()+toSat*D)); }
+  if(/\bnext\s+weekend\b/.test(t)){ const dow=today.getUTCDay(); const toSat=(6-dow+7)%7; return at(new Date(today.getTime()+(toSat+7)*D)); }
+  const WD=Object.keys(WEEKDAYS).sort((a,b)=>b.length-a.length).join('|');
+  m=t.match(new RegExp('\\b(?:this|next|coming|upcoming)\\s+('+WD+')\\b','i'));
+  if(m){ const tgt=WEEKDAYS[m[1].toLowerCase()]; if(tgt!=null){ const dow=today.getUTCDay(); let diff=(tgt-dow+7)%7; if(/next/.test(m[0])) diff+=7; if(diff===0) diff=7; return at(new Date(today.getTime()+diff*D)); } }
+  m=t.match(new RegExp('\\bon\\s+('+WD+')\\b','i'));
+  if(m){ const tgt=WEEKDAYS[m[1].toLowerCase()]; if(tgt!=null){ const dow=today.getUTCDay(); let diff=(tgt-dow+7)%7; if(diff===0) diff=7; return at(new Date(today.getTime()+diff*D)); } }
+  const y=today.getUTCFullYear();
+  if(/\bchristmas\b|\bxmas\b/.test(t)) return toISODate(25,12,y);
+  if(/\bnew\s+year'?s?\s+eve\b|\bnye\b/.test(t)) return toISODate(31,12,y);
+  if(/\bnew\s+year'?s?\s+day\b|\bnew\s+year\b/.test(t)) return toISODate(1,1,y);
+  if(/\bvalentines?(\s+day)?\b/.test(t)) return toISODate(14,2,y);
+  if(/\bhalloween\b/.test(t)) return toISODate(31,10,y);
+  const monRe='('+Object.keys(MONTHS).sort((a,b)=>b.length-a.length).join('|')+')';
+  m=t.match(new RegExp('\\b(early|mid|middle|late|end|beginning)[\\s-]+(?:of[\\s-]+)?'+monRe+'\\b','i'));
+  if(m){ const mon=MONTHS[m[2].toLowerCase()]; const w=m[1].toLowerCase(); const day=(w==='early'||w==='beginning')?5:(w==='mid'||w==='middle')?15:25; return toISODate(day,mon,y); }
+  return null;
+}
+// Parse one or two dates out of free text. Returns [departISO, returnISO|null].
+// Accepts: ISO, "5 Dec"/"Dec 5"/"5th December", "5 to 12 Dec"/"Dec 5-12",
+// "5/12 to 12/12", "second week of February", "next weekend", "Christmas", ...
+function parseDates(text){
+  if(!text) return [null,null];
+  let t=' '+(text||'').toLowerCase().replace(/[–—]/g,'-').replace(/(\d)(st|nd|rd|th)\b/g,'$1')+' ';
+  t=t.replace(/\bthrough\b/g,'to').replace(/\bthru\b/g,'to').replace(/\buntil\b/g,'to').replace(/\btill\b/g,'to');
+  const monRe='('+Object.keys(MONTHS).sort((a,b)=>b.length-a.length).join('|')+')';
+  const day='(\\d{1,2})';
+  const iso=t.match(/\d{4}-\d{2}-\d{2}/g);
+  if(iso&&iso.length>=2) return [iso[0],iso[1]];
+  let m;
+  m=t.match(new RegExp(day+'\\s*'+monRe+'\\s*(?:to|-|&|and)\\s*'+day+'\\s*'+monRe,'i'));
+  if(m&&vd(+m[1],MONTHS[m[2]])&&vd(+m[3],MONTHS[m[4]])) return [toISODate(+m[1],MONTHS[m[2].toLowerCase()]),toISODate(+m[3],MONTHS[m[4].toLowerCase()])];
+  m=t.match(new RegExp(monRe+'\\s*'+day+'\\s*(?:to|-|&|and)\\s*'+monRe+'\\s*'+day,'i'));
+  if(m&&vd(+m[2],MONTHS[m[1]])&&vd(+m[4],MONTHS[m[3]])) return [toISODate(+m[2],MONTHS[m[1].toLowerCase()]),toISODate(+m[4],MONTHS[m[3].toLowerCase()])];
+  m=t.match(new RegExp(day+'\\s*(?:to|-|&|and)\\s*'+day+'\\s*'+monRe,'i'));
+  if(m&&vd(+m[1],MONTHS[m[3]])&&vd(+m[2],MONTHS[m[3]])) return [toISODate(+m[1],MONTHS[m[3].toLowerCase()]),toISODate(+m[2],MONTHS[m[3].toLowerCase()])];
+  m=t.match(new RegExp(monRe+'\\s*'+day+'\\s*(?:to|-|&|and)\\s*'+day,'i'));
+  if(m&&vd(+m[2],MONTHS[m[1]])&&vd(+m[3],MONTHS[m[1]])) return [toISODate(+m[2],MONTHS[m[1].toLowerCase()]),toISODate(+m[3],MONTHS[m[1].toLowerCase()])];
+  m=t.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s*(?:to|-|&|and)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);
+  if(m){ return [isoFromDMY(+m[1],+m[2],m[3]||m[6]), isoFromDMY(+m[4],+m[5],m[6]||m[3])]; }
+  m=t.match(new RegExp('\\b(first|second|third|fourth|last)\\s+week\\s+of\\s+'+monRe+'\\b','i'));
+  if(m){ const mon=MONTHS[m[2].toLowerCase()]; const wmap={first:1,second:8,third:15,fourth:22,last:22}; const st=wmap[m[1].toLowerCase()]; return [toISODate(st,mon),toISODate(st+6,mon)]; }
+  if(iso&&iso.length===1){ const second=parseDates(t.replace(iso[0],' '))[0]; return [iso[0], second||null]; }
+  m=t.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);
+  if(m){ const d=isoFromDMY(+m[1],+m[2],m[3]); const second=parseDates(t.replace(m[0],' '))[0]; return [d, second||null]; }
+  m=t.match(new RegExp(day+'\\s*(?:of\\s+)?'+monRe,'i'));
+  if(m&&vd(+m[1],MONTHS[m[2]])){ const d=toISODate(+m[1],MONTHS[m[2].toLowerCase()]); const second=parseDates(t.replace(m[0],' '))[0]; return [d, second||null]; }
+  m=t.match(new RegExp(monRe+'\\s*'+day,'i'));
+  if(m&&vd(+m[2],MONTHS[m[1]])){ const d=toISODate(+m[2],MONTHS[m[1].toLowerCase()]); const second=parseDates(t.replace(m[0],' '))[0]; return [d, second||null]; }
+  if(/\bthis\s+weekend\b/.test(t)||/\bnext\s+weekend\b/.test(t)){
+    const now=new Date(); const td=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+    const dow=td.getUTCDay(); const toSat=(6-dow+7)%7; const off=/\bnext\s+weekend\b/.test(t)?(toSat+7):toSat;
+    const sat=new Date(td.getTime()+off*86400000);
+    return [sat.toISOString().slice(0,10), new Date(sat.getTime()+86400000).toISOString().slice(0,10)];
+  }
+  const rel=parseRelativeDate(t);
+  if(rel) return [rel,null];
+  return [null,null];
+}
+const KNOWN_IATA=(function(){ const s=new Set();
+  Object.entries(CITY_TO_IATA).forEach(([k,v])=>{ if(/^[A-Z]{3}$/.test(k)) s.add(k); s.add(v); });
+  ('SIN,BKK,DMK,LHR,LGW,LCY,STN,LTN,MAN,JFK,EWR,LGA,BOS,ORD,ATL,MIA,SFO,LAX,SEA,YYZ,YVR,CDG,ORY,NRT,HND,KIX,ITM,HKG,KUL,ICN,GMP,PUS,SYD,MEL,BNE,PER,AKL,CHC,PVG,PEK,CAN,CTU,XIY,BOM,DEL,MAA,BLR,HYD,CCU,DXB,DOH,AUH,FRA,MUC,AMS,FCO,GRU,GIG,EZE,SCL,LIM,BOG,MEX,CUN,JNB,CPT,NBO,CAI,IST,KRK,WRO,BUD,ZRH,GVA,VIE,MAD,BCN,LIS,ATH,HEL,ARN,CPH,OSL,DUB,SVO,DME,JED,RUH,MNL,CEB,HAN,SGN,CGK,SUB,KNO').split(',').forEach(c=>s.add(c));
+  return s; })();
+function placeToIATA(s){
+  s=(s||'').replace(/[,.;:!?]+$/,'').trim();
+  if(!s) return '';
+  if(/^[A-Za-z]{3}$/.test(s)){
+    const up=s.toUpperCase();
+    if(s===up && KNOWN_IATA.has(up)) return CITY_TO_IATA[up]||up;
+    return '';
+  }
+  return toCityIATA(s);
+}
+function parseRoute(text){
+  let origin=null, dest=null;
+  let m=text.match(/([A-Za-z][A-Za-z. ]{1,24}?)\s*(?:→|->|➔|➜)\s*([A-Za-z][A-Za-z. ]{1,24})/);
+  if(m){ const a=placeToIATA(m[1].trim()), b=placeToIATA(m[2].trim()); if(a&&b&&a!==b){origin=a;dest=b;} }
+  if(!origin||!dest){
+    const segs=text.split(/\s+(?:to|→|->|➔|➜)\s+/).filter(seg=>seg&&/[A-Za-z]/.test(seg));
+    const wsOf=(seg)=>seg.split(/[^A-Za-z.]+/).filter(Boolean);
+    const lastCity=(seg)=>{ const ws=wsOf(seg); for(let i=ws.length;i>=1;i--){ for(let st=Math.max(0,i-3);st<i;st++){ const c=placeToIATA(ws.slice(st,i).join(' ')); if(c) return c; } } return ''; };
+    const firstCity=(seg)=>{ const ws=wsOf(seg); for(let i=0;i<ws.length;i++){ for(let n=1;n<=3&&i+n<=ws.length;n++){ const c=placeToIATA(ws.slice(i,i+n).join(' ')); if(c) return c; } } return ''; };
+    for(let i=0;i<segs.length-1 && (!origin||!dest);i++){ const a=lastCity(segs[i]), b=firstCity(segs[i+1]); if(a&&b&&a!==b){ origin=a; dest=b; } }
+  }
+  if(!origin){ const fre=/\b(?:from|departing\s+from|originating\s+from|origin|leaving\s+from|out\s+of)\s+([A-Za-z][A-Za-z. ]{1,24})/gi; let fm; while((fm=fre.exec(text))){ const a=placeToIATA(fm[1].trim()); if(a){ origin=a; break; } } }
+  if(!dest){ const tre=/\b(?:to|going\s+to|headed\s+to|heading\s+to|destination|arriving\s+(?:in|at)|visiting|vacation\s+in|trip\s+to|fly\s+to|flying\s+to)\s+([A-Za-z][A-Za-z. ]{1,24})/gi; let tm; while((tm=tre.exec(text))){ const b=placeToIATA(tm[1].trim()); if(b){ dest=b; break; } } }
+  if(!origin||!dest){
+    const codes=[...text.matchAll(/\b([A-Za-z]{3})\b/g)].map(x=>x[1].toUpperCase()).filter(c=>KNOWN_IATA.has(c));
+    if(codes.length>=2){ if(!origin)origin=codes[0]; if(!dest)dest=codes[1]; }
+    else if(codes.length===1){ if(origin&&!dest) dest=codes[0]; else if(dest&&!origin) origin=codes[0]; else if(!origin&&!dest) dest=codes[0]; }
+  }
+  if(!origin||!dest){
+    const ws=text.split(/[^A-Za-z.]+/).filter(Boolean); const found=[];
+    for(let i=0;i<ws.length;i++){ for(let n=3;n>=1;n--){ if(i+n>ws.length) continue; const c=placeToIATA(ws.slice(i,i+n).join(' ')); if(c){ found.push(c); i+=n-1; break; } } }
+    const distinct=found.filter((c,idx,arr)=>arr.indexOf(c)===idx);
+    if(distinct.length>=2){ if(!origin)origin=distinct[0]; if(!dest)dest=distinct[1]; }
+    else if(distinct.length===1){ if(origin&&!dest)dest=distinct[0]; else if(dest&&!origin)origin=distinct[0]; else if(!origin&&!dest)dest=distinct[0]; }
+  }
+  if(origin&&dest&&origin===dest) dest=null;
+  return {origin,destination:dest};
+}
+function parseTrip(text){
+  const t={};
+  let am=text.match(/(\d+)\s*(?:adults?|pax|passengers?|people|travelers?|travellers?|persons?|guests?)/i);
+  if(am) t.adults=parseInt(am[1]);
+  else if(/\b(?:just\s+me|only\s+me|myself|me\s+alone)\b/i.test(text)) t.adults=1;
+  else if(/\b(?:family|group|party)\s+of\s+(\d+)\b/i.test(text)){ const fm=text.match(/\b(?:family|group|party)\s+of\s+(\d+)\b/i); t.adults=parseInt(fm[1]); }
+  else { const wm=text.match(/\b(two|three|four|five|six|seven|eight|nine|ten)\s+(?:of\s+us|people|adults?|passengers?|pax|travellers?|travelers?)\b/i); if(wm) t.adults={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10}[wm[1].toLowerCase()]; else if(/\bme\s+(?:and|&)\s+(?:my\s+)?(?:wife|husband|partner|spouse|girlfriend|boyfriend|friend|colleague|coworker)\b/i.test(text)) t.adults=2; }
+  let budget=null,cur=state.agent.currency||'USD';
+  let bm=text.match(/(?:budget|under|max(?:imum)?|spend|cap(?:pped)?(?:\s+at)?|no\s+more\s+than|less\s+than|cheaper\s+than|up\s+to|below|within)\s*(?:of\s*)?(?:[:\s])?\s*([$£€¥₹])?\s*(\d{2,6})\b/i);
+  if(!bm) bm=text.match(/([$£€¥₹])\s?(\d{2,6})\s*(?:max(?:imum)?|budget|cap|or\s+less|or\s+under)?\b/i);
+  if(bm){ budget=parseFloat(bm[2]); const sym=bm[1]; if(sym==='$')cur='USD'; else if(sym==='£')cur='GBP'; else if(sym==='€')cur='EUR'; else if(sym==='¥')cur='JPY'; else if(sym==='₹')cur='INR';
+    if(/\b(pounds?|gbp|quid)\b/i.test(text)) cur='GBP';
+    else if(/\b(euros?|eur)\b/i.test(text)) cur='EUR';
+    else if(/\b(dollars?|usd|bucks?)\b/i.test(text)) cur='USD';
+    else if(/\b(sgd|s\$)\b/i.test(text)) cur='SGD';
+    else if(/\b(aud|a\$)\b/i.test(text)) cur='AUD';
+    else if(/\b(inr|rupees?|rs)\b/i.test(text)) cur='INR';
+    else if(/\b(jpy|yen)\b/i.test(text)) cur='JPY';
+    else if(/\b(cny|yuan|rmb|renminbi)\b/i.test(text)) cur='CNY';
+    else if(/\b(hkd)\b/i.test(text)) cur='HKD';
+    t.budget=budget; t.currency=cur;
+  }
+  if(/\bnon[\s-]?stop\b|\bdirect(?:\s+flight)?\b|\bno\s+stops?\b/i.test(text)) t.maxStops=0;
+  else if(/\bany\s+stops?\b|\bdon'?t\s+(?:care|mind)\s+(?:about\s+)?stops?\b|\bstops?\s+don'?t\s+matter\b|\bas\s+many\s+stops?\b/i.test(text)) t.maxStops=3;
+  else { const sm=text.match(/(\d)\s*stops?/i); if(sm) t.maxStops=parseInt(sm[1]); else if(/\b(?:with\s+)?(?:a\s+)?stopovers?\b/i.test(text)) t.maxStops=1; }
+  if(/\b(?:one[\s-]?way|single\s+(?:trip|leg|journey|flight)|outbound\s+only|not\s+(?:returning|coming\s+back)|no\s+return|just\s+going|going\s+one\s+way)\b/i.test(text)) t.oneWay=true;
+  const r=parseRoute(text);
+  if(r.origin) t.origin=r.origin;
+  if(r.destination) t.destination=r.destination;
+  const [d1,d2]=parseDates(text); if(d1)t.departDate=d1; if(d2)t.returnDate=d2;
+  if(t.oneWay) t.returnDate=null;
+  return t;
+}
+function summarizeResults(r){
+  const q=r.query;
+  const tripLbl=q.returnDate?'round-trip':'one-way';
+  const dateRange=q.returnDate?(fmtDate(q.departDate)+'–'+fmtDate(q.returnDate)):fmtDate(q.departDate);
+  if(r.count===0){
+    let s='I searched **'+q.origin+' → '+q.destination+'** ('+dateRange+', '+r.adults+' adult'+(r.adults>1?'s':'')+') but found nothing matching your filters.';
+    if(r.overBudget) s+='\n\n'+r.overBudget+' option(s) were over your '+money(q.maxPrice,r.currency)+' budget. Want me to raise the budget or allow more stops?';
+    if(r.totalBeforeFilter===0) s+='\n\nNo fares at all came back from **'+r.provider+'** for that route/date. Try nearby dates — just say *"show me cheapest days"* and I\'ll run a calendar heatmap.';
+    return s;
+  }
+  let s='Here are the **'+r.count+'** cheapest '+tripLbl+'s for **'+q.origin+' → '+q.destination+'** ('+dateRange+', '+r.adults+' adult'+(r.adults>1?'s':'')+'). Top picks:\n';
+  s+=r.offers.slice(0,3).map(o=>'- **'+money(o.price,o.currency)+'** '+o.airlineName+' ('+o.airline+') — '+(o.stops===0?'nonstop':o.stops+' stop')+ ', '+fmtDur(o.outbound.durMin)+' out / '+(o.return?fmtDur(o.return.durMin):'—')+' back').join('\n');
+  const bud=state.agent.budget;
+  if(bud!=null&&bud>0){ if(r.cheapest>bud) s+='\n\n⚠️ Heads up: the cheapest is '+money(r.cheapest,r.currency)+', over your '+money(bud,r.currency)+' budget. Want me to check nearby dates for a cheaper day?'; else s+='\n\nAll within your '+money(bud,r.currency)+' budget. If you want to lock this in, say *"save an alert"* and I\'ll re-check prices later.'; }
+  s+='\n\nWant the **cheapest-day heatmap** around these dates, or a different route?';
+  return s;
+}
+async function fallbackAgent(userText){
+  const lc=userText.toLowerCase();
+  if(/what can you do|how do you work|capabilities|examples?/.test(lc)){
+    addAssistant(md('I\'m your **Flight Deals Agent**. I hunt the cheapest fares across airlines and rank them by price. I understand plain English — mix the details in any order:\n\n- *cheapest sin to bkk, 5 dec to 12 dec, 2 adults*\n- *London → Tokyo around 14–23 March, budget £900, 1 stop max*\n- *flying to tokyo one-way on dec 5*\n- *show me the cheapest days to fly NYC to Paris in the second week of February*\n- *save an alert for SIN→BKK 5–12 Dec*\n- *check my alerts*\n\nDates can be `5 Dec`, `Dec 5`, `5th December`, `5-12 Dec`, `5/12 to 12/12`, `next weekend`, `Christmas`, `in 2 weeks`, `mid-December`, and more. Cities or 3-letter codes both work (lowercase is fine). Round-trip (give a return) or one-way (say "one-way"). Right now I\'m on the **built-in offline agent** (no LLM key). Add an LLM key + flight API keys in **Settings** for full live, conversational mode.')); return;
+  }
+  if(/check.*(alert|deals)|any.*(drop|cheaper)|alert/.test(lc) && /check|drop|cheaper|alert/.test(lc) && !/save/.test(lc)){
+    if(state.alerts.length===0){ addAssistant(md('You have no saved alerts yet. While searching a trip, just say *"save an alert"* and I\'ll track its price for you.')); return; }
+    addTyping();
+    try{ const r=await executeTool('check_deal_alerts',{}); removeTyping(); addRich(alertsHTML(r,'check_deal_alerts'));
+      const cheaper=(r.checked||[]).filter(a=>a.cheaper);
+      addAssistant(md(cheaper.length? '🎉 '+cheaper.length+' of your alerts got cheaper since last check — see above.' : 'Checked all alerts — no price drops since last check. I\'ll keep the latest price for next time.')); }
+    catch(e){ removeTyping(); addAssistant(md('⚠️ '+escapeHtml(e.message))); } return;
+  }
+  const parsed=parseTrip(userText);
+  Object.keys(parsed).forEach(k=>{ if(parsed[k]!=null) pendingTrip[k]=parsed[k]; });
+  if(parsed.oneWay===true) pendingTrip.oneWay=true;
+  if(parsed.budget!=null){ state.agent.budget=parsed.budget; if(parsed.currency) state.agent.currency=parsed.currency; saveState(); }
+  if(parsed.maxStops!=null){ state.agent.maxStops=parsed.maxStops; saveState(); }
+  const oneWay = pendingTrip.oneWay===true;
+  const needReturn = !oneWay;
+
+  const flex=/flexib|cheapest day|calendar|heatmap|sometime|which day|what day|what dates|best dates/.test(lc);
+  if(flex && pendingTrip.origin && pendingTrip.destination && pendingTrip.departDate && pendingTrip.returnDate && !oneWay){
+    addTyping();
+    try{ const r=await calendarHeatmap({origin:pendingTrip.origin,destination:pendingTrip.destination,departDate:pendingTrip.departDate,returnDate:pendingTrip.returnDate,adults:pendingTrip.adults||1,windowDays:2}); removeTyping(); addRich(heatmapHTML(r));
+      let best=null; r.matrix.forEach(row=>row.cells.forEach(c=>{ if(!c.empty&&c.price!=null&&(!best||c.price<best.price)) best=c; }));
+      addAssistant(md(best?('The cheapest combo is **'+money(best.price,r.currency)+'** on '+fmtDate(best.dDate)+' out → '+fmtDate(best.rDate)+' back. Want me to search that exact trip?'):('Couldn\'t build a heatmap — check the route/dates.'))); }
+    catch(e){ removeTyping(); addAssistant(md('⚠️ '+escapeHtml(e.message))); } return;
+  }
+  if(flex && oneWay){ addAssistant(md('The cheapest-day heatmap is a round-trip feature (it compares departure/return combos). For a one-way trip, give me a date or a small range like *"Dec 5 to Dec 8"* and I\'ll search each day.')); return; }
+
+  if(/save.*alert|watch.*trip|alert.*for|track.*price/.test(lc)){
+    if(!(pendingTrip.origin&&pendingTrip.destination&&pendingTrip.departDate)){ addAssistant(md('Tell me the trip first — e.g. *"save an alert for SIN→BKK 5–12 Dec, 1 adult"*.')); return; }
+    if(needReturn && !pendingTrip.returnDate){ addAssistant(md('I\'ll need a return date to save a round-trip alert — e.g. *"save an alert for SIN→BKK 5–12 Dec"*.')); return; }
+    const r=await executeTool('save_deal_alert',{origin:pendingTrip.origin,destination:pendingTrip.destination,departDate:pendingTrip.departDate,returnDate:needReturn?pendingTrip.returnDate:null,adults:pendingTrip.adults||1,budget:state.agent.budget}); refreshAlertCount();
+    const dateTxt = pendingTrip.returnDate ? (fmtDate(pendingTrip.departDate)+'–'+fmtDate(pendingTrip.returnDate)) : (fmtDate(pendingTrip.departDate)+' (one-way)');
+    addAssistant(md('🔔 Saved an alert for **'+pendingTrip.origin+' → '+pendingTrip.destination+'** ('+dateTxt+'). Click the 🔔 button anytime to re-check for price drops.')); return;
+  }
+
+  const missing=[];
+  if(!pendingTrip.origin) missing.push('departure city/airport');
+  if(!pendingTrip.destination) missing.push('destination city/airport');
+  if(!pendingTrip.departDate) missing.push('departure date');
+  if(needReturn && !pendingTrip.returnDate) missing.push('return date');
+  if(missing.length){
+    const have=[];
+    if(pendingTrip.origin)have.push('from '+pendingTrip.origin);
+    if(pendingTrip.destination)have.push('to '+pendingTrip.destination);
+    if(pendingTrip.departDate)have.push('leaving '+fmtDate(pendingTrip.departDate));
+    if(pendingTrip.returnDate)have.push('returning '+fmtDate(pendingTrip.returnDate));
+    if(oneWay)have.push('one-way');
+    addAssistant(md((have.length?('Got it — '+have.join(', ')+'. '):'')+'To find your best fares I still need: **'+missing.join(', ')+'**.\n\nFor example: *"' +(oneWay?'one-way SIN to BKK on 5 Dec':'SIN to BKK, 5 Dec to 12 Dec, 2 adults, under $500')+'"*.')); return;
+  }
+  addTyping();
+  try{
+    const r=await searchFlights({origin:pendingTrip.origin,destination:pendingTrip.destination,departDate:pendingTrip.departDate,returnDate:needReturn?pendingTrip.returnDate:null,adults:pendingTrip.adults||1});
+    removeTyping(); addRich(flightsHTML(r)); addAssistant(md(summarizeResults(r)));
+  }catch(e){ removeTyping(); addAssistant(md('⚠️ '+escapeHtml(e.message)+'\n\n(If live mode: check your API keys + that `proxy.py` is running, in Settings.)')); }
+}
+
+/* ---------- UI wiring ---------- */
+function refreshBadge(){
+  const b=$('#modeBadge'); let cls='demo',txt='demo';
+  if(state.mode==='amadeus'){ if(state.amadeus.clientId&&state.amadeus.clientSecret){cls='live';txt='amadeus';} else {cls='off';txt='amadeus · no key';} }
+  else if(state.mode==='duffel'){ if(state.duffel.token){cls='live';txt='duffel';} else {cls='off';txt='duffel · no key';} }
+  b.className='badge '+cls; b.textContent=txt;
+  const hint=$('#hint');
+  if(state.mode==='demo') hint.textContent='Demo mode — offline simulated fares. Add keys in Settings for live data.';
+  else if(cls==='off') hint.textContent='Live mode ('+state.mode+') but credentials missing — open Settings.';
+  else hint.textContent='Live mode ('+state.mode+'). Make sure proxy.py is running and its URL is in Settings.';
+}
+function refreshAlertCount(){ $('#alertCount').textContent=state.alerts.length; }
+
+function openSettings(){
+  $('#llmBase').value=state.llm.baseUrl||''; $('#llmModel').value=state.llm.model||''; $('#llmKey').value=state.llm.apiKey||'';
+  $('#amClientId').value=state.amadeus.clientId||''; $('#amSecret').value=state.amadeus.clientSecret||''; $('#amEnv').value=state.amadeus.env||'test';
+  $('#dfToken').value=state.duffel.token||'';
+  $('#proxy').value=state.proxy||'';
+  $('#prefStops').value=String(state.agent.maxStops??1); $('#prefBudget').value=state.agent.budget??''; $('#prefCur').value=state.agent.currency||'USD'; $('#prefHome').value=state.agent.homeIata||'';
+  $$('#modeSeg button').forEach(b=>b.classList.toggle('active',b.dataset.mode===state.mode));
+  applyModeUI();
+  $('#settingsModal').classList.add('open');
+}
+function applyModeUI(){
+  const m=state.mode;
+  $('#amadeusCfg').style.display=m==='amadeus'?'block':'none';
+  $('#duffelCfg').style.display=m==='duffel'?'block':'none';
+  $('#apiH').style.display=m==='demo'?'none':'block';
+  const help=$('#modeHelp');
+  help.innerHTML = m==='demo'?'Fully offline — realistic simulated fares across airlines. No keys or proxy needed.':
+    m==='amadeus'?'Live fares via Amadeus Self-Service. Requires client ID/secret + the local CORS proxy.':
+    'Live fares via Duffel. Requires an API key + the local CORS proxy.';
+  $('#llmStatus').textContent = state.llm.apiKey ? ('Using '+(state.llm.model||'glm-4.5')+' @ '+(state.llm.baseUrl||'')) : 'No LLM key — the built-in offline agent will run instead.';
+  $('#proxyStatus').textContent = state.proxy ? ('Proxy: '+state.proxy) : (m==='demo'?'(not needed in demo mode)':'⚠️ required — browsers block direct calls to '+m+'/LLM.');
+}
+function saveSettingsFromModal(){
+  state.llm.baseUrl=$('#llmBase').value.trim()||'https://api.z.ai/api/paas/v4';
+  state.llm.model=$('#llmModel').value.trim()||'glm-4.5';
+  state.llm.apiKey=$('#llmKey').value.trim();
+  state.amadeus.clientId=$('#amClientId').value.trim();
+  state.amadeus.clientSecret=$('#amSecret').value.trim();
+  state.amadeus.env=$('#amEnv').value;
+  state.duffel.token=$('#dfToken').value.trim();
+  state.proxy=$('#proxy').value.trim().replace(/\/$/,'');
+  state.agent.maxStops=parseInt($('#prefStops').value);
+  state.agent.budget=$('#prefBudget').value?parseFloat($('#prefBudget').value):null;
+  state.agent.currency=$('#prefCur').value;
+  state.agent.homeIata=$('#prefHome').value.trim().toUpperCase();
+  saveState(); refreshBadge(); refreshAlertCount(); $('#settingsModal').classList.remove('open');
+}
+
+async function checkAlertsButton(){
+  if(state.alerts.length===0){ addAssistant(md('No saved alerts yet. While searching a trip, ask me to *"save an alert"* and I\'ll track its price.')); return; }
+  addTyping();
+  try{
+    const r=await executeTool('check_deal_alerts',{});
+    removeTyping(); addRich(alertsHTML(r,'check_deal_alerts'));
+    const cheaper=(r.checked||[]).filter(a=>a.cheaper);
+    addAssistant(md(cheaper.length?('🎉 '+cheaper.length+' alert(s) got cheaper — see above.'):('Checked all '+r.checked.length+' alert(s). No price drops since last check.')));
+  }catch(e){ removeTyping(); addAssistant(md('⚠️ '+escapeHtml(e.message))); }
+}
+
+function send(){
+  const ta=$('#input'); const text=ta.value.trim(); if(!text) return;
+  ta.value=''; ta.style.height='auto';
+  if($('#sendBtn')) $('#sendBtn').disabled=true;
+  runAgentTurn(text).finally(()=>{ if($('#sendBtn'))$('#sendBtn').disabled=false; });
+}
+
+function greet(){
+  addAssistant(md('👋 I\'m your **Flight Deals Agent**. I hunt the cheapest round-trip fares across airlines and rank them by price.\n\nTell me a trip like *"Cheapest SIN to BKK, 5 Dec to 12 Dec, 2 adults, under $500"* — or tap a suggestion below.\n\nYou\'re in **'+ (state.mode==='demo'?'Demo':'Live') +' mode**. '+(state.mode==='demo'?'It works offline right now; add API keys in **Settings** for live Amadeus/Duffel fares.':'Make sure `proxy.py` is running.')));
+}
+
+/* ---------- Init ---------- */
+function init(){
+  refreshBadge(); refreshAlertCount();
+  $('#settingsBtn').addEventListener('click',openSettings);
+  $('#closeSettings').addEventListener('click',()=>$('#settingsModal').classList.remove('open'));
+  $('#settingsModal').addEventListener('click',(e)=>{ if(e.target.id==='settingsModal') $('#settingsModal').classList.remove('open'); });
+  $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{ state.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('active',x===b)); applyModeUI(); }));
+  $('#saveSettings').addEventListener('click',saveSettingsFromModal);
+  $('#clearChat').addEventListener('click',()=>{ convo=[]; pendingTrip={origin:null,destination:null,departDate:null,returnDate:null,adults:1,budget:null,maxStops:null,oneWay:null}; chatEl().innerHTML=''; greet(); });
+  $('#alertsBtn').addEventListener('click',checkAlertsButton);
+  $('#sendBtn').addEventListener('click',send);
+  const ta=$('#input');
+  ta.addEventListener('keydown',(e)=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); send(); } });
+  ta.addEventListener('input',()=>{ ta.style.height='auto'; ta.style.height=Math.min(140,ta.scrollHeight)+'px'; });
+  $$('#chips .chip').forEach(c=>c.addEventListener('click',()=>{ ta.value=c.dataset.q; ta.focus(); send(); }));
+  greet();
+}
+document.addEventListener('DOMContentLoaded',init);
+
+</script>
+</body>
+</html>
